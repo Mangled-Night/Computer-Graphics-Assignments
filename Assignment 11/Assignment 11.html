@@ -1,0 +1,623 @@
+<HTML lang="en">
+	<HEAD>
+		<META CHARSET="UTF-8">
+		<TITLE>Assignment 10</TITLE>
+        <script src="Maze_WebGL.js"></script>
+        <script src="GameObjects_Maze.js"></script>
+        <script src="Maze_Objects.js"></script>
+        <script src="Maze_Lighting.js"></script>
+        <script src="Maze_Pictures.js"></script>
+
+            
+        <script id="vertexShader", type="notjs">
+            
+            precision mediump float;
+            attribute vec3 vertPosition;
+            attribute vec3 vertColor;
+            attribute vec3 normal;
+            
+            varying vec3 fragColor;
+            varying vec3 normals;
+            varying vec3 pos;
+
+            uniform vec3 loc;
+            uniform vec3 rot;
+            uniform vec3 scl;
+                        
+            uniform vec3 cloc;
+            uniform vec3 crot;
+            uniform vec2 BT;
+            uniform vec2 LR;
+            uniform vec2 NF;
+
+            uniform bool faceCam;
+
+            attribute vec2 textureCord;
+            varying vec2 st;
+
+            vec4 Translate(vec4 pos)
+            {
+                mat4 matT = mat4(
+                    1.0, 0.0, 0.0, 0.0,
+                    0.0, 1.0, 0.0, 0.0,
+                    0.0, 0.0, 1.0, 0.0,
+                    loc.x, loc.y, loc.z, 1.0
+                );
+
+                return matT * pos;
+            }
+
+            vec4 Rotate(vec4 pos)
+            {
+                mat4 matX = mat4(
+                    1, 0, 0, 0,
+                    0, cos(rot.x), sin(rot.x), 0,
+                    0, -sin(rot.x), cos(rot.x), 0,
+                    0, 0, 0, 1
+                );
+
+                mat4 matY = mat4(
+                    cos(rot.y), 0, -sin(rot.y), 0,
+                    0, 1, 0, 0,
+                    sin(rot.y), 0, cos(rot.y), 0,
+                    0, 0, 0, 1
+                );
+
+                mat4 matZ = mat4(
+                    cos(rot.z), sin(rot.z), 0, 0,
+                    -sin(rot.z), cos(rot.z), 0,  0,
+                    0, 0, 1, 0,
+                    0, 0, 0, 1
+                );
+
+                mat4 matR = matZ * matY * matX;
+                return matR * pos;
+            }
+
+            vec4 Scale(vec4 pos)
+            {
+                mat4 matS = mat4(
+                    scl.x, 0, 0, 0,
+                    0, scl.y, 0, 0,
+                    0, 0, scl.z, 0,
+                    0, 0, 0, 1    
+                );
+
+                return matS * pos;
+            }
+
+            vec4 TranslateCamera(vec4 pos)
+            {
+                mat4 matT = mat4(
+                    1.0, 0.0, 0.0, 0.0,
+                    0.0, 1.0, 0.0, 0.0,
+                    0.0, 0.0, 1.0, 0.0,
+                    -cloc.x, -cloc.y, cloc.z, 1.0
+                );
+
+                return matT * pos;
+            }
+
+            vec4 RotateCamera(vec4 pos)
+            {
+                mat4 matX = mat4(
+                    1.0, 0, 0, 0,
+                    0, cos(-crot.x), sin(-crot.x), 0,
+                    0, -sin(-crot.x), cos(-crot.x), 0,
+                    0, 0, 0, 1.0
+                );
+
+                mat4 matY = mat4(
+                    cos(-crot.y), 0, -sin(-crot.y), 0,
+                    0, 1.0, 0, 0,
+                    sin(-crot.y), 0, cos(-crot.y), 0,
+                    0, 0, 0, 1.0
+                );
+
+                mat4 matZ = mat4(
+                    cos(-crot.z), sin(-crot.z), 0, 0,
+                    -sin(-crot.z), cos(-crot.z), 0,  0,
+                    0, 0, 1.0, 0,
+                    0, 0, 0, 1.0
+                );
+
+                mat4 matR = matZ * matY * matX;
+                return matR * pos;
+            }
+
+            vec4 Projection(vec4 pos)
+            {
+                mat4 OrthoMatrix = mat4(
+                    1.0/LR.y, 0, 0, 0,
+                    0, 1.0/BT.y, 0, 0,
+                    0, 0, 1.0, 0,
+                    0, 0, 0, 1.0
+               );
+
+               mat4 PerspMatrix = mat4(
+                    NF.x / LR.y, 0, 0, 0,
+                    0, NF.x / BT.y, 0, 0,
+                    0, 0, -1.0 * ((NF.y + NF.x) / (NF.y - NF.x)), -1.0, 
+                    0, 0, (-2.0 * NF.y * NF.x) / (NF.y - NF.x), 0
+               );
+                
+               return PerspMatrix * pos;
+            }            
+            
+            /*
+            vec3 RotateNormals(vec3 norm)
+            {
+                mat3 matX = mat3(
+                    1, 0, 0,
+                    0, cos(rot.x), sin(rot.x),
+                    0, -sin(rot.x), cos(rot.x)
+                );
+            
+                mat3 matY = mat3(
+                    cos(rot.y), 0, -sin(rot.y),
+                    0, 1, 0,
+                    sin(rot.y), 0, cos(rot.y)
+                );
+            
+                mat3 matZ = mat3(
+                    cos(rot.z), sin(rot.z), 0,
+                    -sin(rot.z), cos(rot.z), 0,
+                    0, 0, 1
+                );
+            
+                mat3 rotMat = matZ * matY * matX;
+                mat3 normalMatrix = transpose(inverse(rotMat));
+            
+                return normalize(normalMatrix * norm);
+            }
+            */
+
+            vec4 LookAt(vec3 F, vec3 U, vec4 pos)
+            {
+                vec3 R = cross(F,U);
+                mat4 LookAt = mat4(R.x,R.y,R.z,0.0,
+                                    U.x,U.y,U.z,0.0,
+                                    F.x,F.y,F.z,0.0,
+                                    0.0,0.0,0.0,1.0);
+                        
+                return LookAt*pos;	
+            }
+            
+            void main()
+            {
+                gl_PointSize = 10.0;  // Size of the point
+
+                fragColor = vertColor;
+                normals = normal;
+                
+                vec4 RelativePosition = vec4(0.0, 0.0, 0.0, 1.0);
+                if(faceCam)
+                {
+                    vec3 F = normalize(vec3(cloc.x, cloc.y, -1.0 * cloc.z) - loc);
+				    vec3 U = vec3(0.0,1.0,0.0);
+                    RelativePosition = Translate(LookAt(F, U, Rotate(Scale(vec4(vertPosition, 1.0)))));  
+                }
+                else
+                {
+                    RelativePosition = Translate(Rotate(Scale(vec4(vertPosition, 1.0))));
+                }
+
+                vec4 CamPosition =  RotateCamera(TranslateCamera(RelativePosition));
+                vec4 WorldPosition = Projection(CamPosition);
+                gl_Position = WorldPosition;
+
+                pos = RelativePosition.xyz;
+                st = textureCord;
+            }
+            
+        </script>
+
+        <script id="fragmentShader", type="notjs">
+            
+            precision mediump float;
+
+            uniform bool bypass_lighting;
+            uniform bool texture;
+            uniform vec3 color;
+
+            uniform float ambient;
+
+            uniform vec3 directional;
+            uniform float directonal_str;
+
+            varying vec3 pos;
+            uniform float pointlight_falloff[10];
+            uniform vec4 pointlight_pos_str[10];   // .xyz = pos, .w = strength
+            
+            uniform vec4 spotlight_pos_str;  // .xyz = pos, .w = strength
+            uniform vec4 spotlight_dir_ang;  // .xyz = dir, .w = angle
+            uniform float spotlight_falloff;
+
+            varying vec3 fragColor;
+            varying vec3 normals;
+
+            varying vec2 st;
+            uniform sampler2D sampler;
+            uniform bool swap;
+            uniform vec3 original_color;
+            uniform vec3 new_color;
+
+            void main()
+            {
+                vec4 temp_color = vec4(0.0, 1.0, 0.0, 1.0);
+                if(texture)
+                {
+                    temp_color = texture2D(sampler, st);
+                    if(temp_color.w < 1.0) { discard; }
+
+                    if(swap)
+                    {
+                        if(distance(temp_color, vec4(original_color, 1.0)) < 0.01)
+                        {
+                            temp_color = vec4(new_color, 1.0);
+                        }
+                    }
+                }
+                else
+                {
+                    temp_color = vec4(fragColor, 1.0);
+                }
+
+                if(!bypass_lighting)
+                {
+                    //Directional Light
+                    float directional_light = dot(normalize(normals), normalize(vec3(-directional.x, -directional.y, directional.z))) * directonal_str;
+                    if(directional_light < 0.0) { directional_light = 0.0; }
+                    
+                    //Point Light
+                    float pointlight_total = 0.0;
+                    for(int i = 0; i < 10; i++)
+                    {
+                        vec3 pointlight_dir = pointlight_pos_str[i].xyz - pos;
+                        float pointlight_distance = length(pointlight_dir);
+                        if(pointlight_distance < pointlight_falloff[i])
+                        {
+                            float falloff = (1000.0 /(pointlight_distance * pointlight_distance));
+                            float intensity = pointlight_pos_str[i].w * falloff;
+                            float diffuse = max( dot(normalize(normals), normalize(pointlight_dir)), 0.0);
+                            pointlight_total += diffuse * intensity;
+                        }
+                    }
+
+                    float spotlight_total = 0.0;
+                    /*
+                    //Spotlight
+                    for(int i = 0; i < 0; i++)
+                    {
+                        vec3 spotlight_vert_vec = spotlight_pos_str[i].xyz - pos;
+                        float spotlight_dist = length(spotlight_vert_vec);
+                        vec3 spot_light_dir = normalize(vec3(-spotlight_dir_ang[i].x, -spotlight_dir_ang[i].y, spotlight_dir_ang[i].z));
+                        float angle = max(dot(normalize(spotlight_vert_vec), spot_light_dir), 0.0);
+
+                        if(spotlight_dist < spotlight_falloff[i] && angle > spotlight_dir_ang[i].w)
+                        {
+                            float diffuse = max(dot(normalize(normals), spot_light_dir), 0.0);
+                            float falloff = (10000.0/(spotlight_dist * spotlight_dist));
+                            float intensity = spotlight_pos_str[i].w * falloff;
+                            spotlight_total += intensity * diffuse;
+                        }
+                    }
+                    */
+
+                    //Total Influence
+                    float amp = min((ambient + directional_light + pointlight_total + spotlight_total), 1.0);
+                    gl_FragColor = vec4(amp * temp_color.rgb, temp_color.a);
+                }
+                else { gl_FragColor = vec4(color, 1.0); }
+                
+            }
+
+
+        </script>
+
+        <script>
+            class Main
+            {
+                constructor()
+                {
+                    this.visual = [];
+                    this.trigger = [];
+                    this.solid = [];
+                    this.inputs = [];
+                    this.garbage = [];
+                    this.solid_len = 0;
+                    this.trigger_len = 0;
+                    this.visual_len = 0;
+                    this.gameover = false;
+                    this.lights = [];
+                    this.maze = [[]];
+                    this.monster_limit = 30;
+                    //this.spotlights = [];
+                    GameObject.m = this;
+
+                    window.addEventListener("keydown", (event) => 
+                        {
+                            var char = String.fromCharCode(event.keyCode);
+                            this.inputs[char] = true;
+                        }
+                    );
+
+                    window.addEventListener("keyup", (event) => 
+                        {
+                            var char = String.fromCharCode(event.keyCode);
+                            this.inputs[char] = false;
+                        }
+                    );
+                    
+                    this.player = this.CreateObject(2, Camera, {loc: [0, 1, -140], rot: [0, 0, 0]});
+                    this.MakePlane();
+                    var a = new AmbientLight(0);
+                    a.Render();
+                    
+                    var d = new DirectionalLight([-0.2, -1, 0.9], 0.5);
+                    d.Render();
+
+                    this.CreateMaze();
+                    this.FillMaze();
+
+                    var w1 = this.CreateObject(0, Cube, {loc: [0, 20, -500], scl: [500, 4000, 10]});
+                    var w2 = this.CreateObject(0, Cube, {loc: [0, 20, 500], scl: [500, 4000, 10]});
+                    var w3 = this.CreateObject(0, Cube, {loc: [-500, 20, 0], scl: [10, 4000, 500]});
+                    var w4 = this.CreateObject(0, Cube, { loc: [500, 20, 0], scl: [10, 4000, 500] });
+                    
+                    w1.skip = true; w1.texture = false; 
+                    w2.skip = true; w2.texture = false; 
+                    w3.skip = true; w3.texture = false; 
+                    w4.skip = true; w4.texture = false; 
+
+
+                    //this.CreateObject(1, Cube, {loc: [40, 20, 0], scl: [1, 20, 10]});
+                    //this.CreateObject(1, Cube, {loc: [-40, 20, 0], scl: [1, 20, 10]});
+
+                    //this.CreateObject(2, Enemy1, {loc: [0, 5, 10], scl: [10, 10, 10]})
+                    //this.CreateObject(2, Enemy2, {loc: [0, 5, -10], scl: [10, 10, 10]})
+                    //this.CreateObject(2, Enemy3, {loc: [0, 5, -20], scl: [10, 10, 10]})
+
+
+                    requestAnimationFrame(() => this.GameLoop());
+                }
+
+                MakePlane()
+                {
+                    for(let x = -500; x < 500; x+= 20)
+                    {
+                        for(let z = -500; z < 500; z+=20)
+                        {
+                            this.CreateObject(1, Plane, {scl: [10, 1, 10], loc: [x, 0, z]});
+                        }
+                    }
+                }
+
+                CreateMaze()
+                {
+                    for (let x = 0; x <= 60; x++) {
+                        this.maze[x] = [];
+                        for (let z = 0; z <= 60; z++) {
+                            const isBorder = (x === 0 || x === 60 || z === 0 || z === 60);
+                            const isOpening =
+                                ((x === 0 || x === 60) && (z === 29 || z === 30)) || // Left/Right edge
+                                ((z === 0 || z === 60) && (x === 29 || x === 30));   // Top/Bottom edge
+
+                            if (isBorder && !isOpening) {
+                                const c = this.CreateObject(1, Cube, {
+                                    loc: [(x - 30) * 4, 2, (z - 30) * 4],
+                                    scl: [2, 2, 2]
+                                });
+                                this.maze[x][z] = c.walltype;
+                            } else {
+                                // Not a border wall or it's an opening
+                                if (Math.random() <= 0.15) {
+                                    const c = this.CreateObject(1, Cube, {
+                                        loc: [(x - 30) * 4, 2, (z - 30) * 4],
+                                        scl: [2, 2, 2]
+                                    });
+                                    this.maze[x][z] = c.walltype;
+                                } else {
+                                    this.maze[x][z] = 0; // Empty space
+                                }
+                            }
+                        }
+                    }
+                }
+
+                FillMaze()
+                {
+                    var openings = [];
+                    var enemies = 0;
+                    for(let i = 0; i <= 60; i++)
+                    {
+                        for(let j = 0; j <= 60; j++)
+                        {
+                            if(this.maze[i][j] != 0) { continue; }
+                            else
+                            {
+                                openings.push([i, j]);
+                                if(Math.random() <= 0.01 && enemies < this.monster_limit)
+                                {
+                                    //Spawn an enemy here
+                                    if(Math.random() < 0.33)
+                                    {
+                                        this.CreateObject(2, Enemy1, {loc: [(i - 30) * 4, 2, (j - 30) * 4], scl: [3, 3, 3]});
+                                    }
+                                    else if(Math.random() >= 0.33 && Math.random <= 0.66)
+                                    {
+                                        this.CreateObject(2, Enemy2, {loc: [(i - 30) * 4, 2, (j - 30) * 4], scl: [3, 3, 3]});
+                                    }
+                                    else
+                                    {
+                                        this.CreateObject(2, Enemy3, {loc: [(i - 30) * 4, 2, (j - 30) * 4], scl: [3, 3, 3]});
+                                    }
+                                    enemies++;
+                                }
+                            }
+                        }
+                    }
+
+                    for(let i = 0; i < 10; i++)
+                    {
+                        var rand_Place = openings[Math.floor(Math.random() * openings.length)];
+                        this.CreateObject(0, CrystalLight, {loc: [(rand_Place[0] - 30) * 4, 8, (rand_Place[1]-30) * 4], scl: [3, 3, 3]});
+                    }
+                }
+
+                CheckKey(key)
+                {
+                    return (key in this.inputs) ? this.inputs[key] : false;
+                }
+                
+                UpdateCycle()
+                {
+                    for(var i in this.visual){ this.visual[i].Update(); }
+                    for(var i in this.solid){ this.solid[i].Update(); }
+                    for(var i in this.trigger){ this.trigger[i].Update(); }
+                    this.UpdateLights();
+                }
+                RenderCycle()
+                {
+                    for(var i in this.visual){ this.visual[i].Render(); }
+                    for(var i in this.solid){ this.solid[i].Render(); }
+                    for(var i in this.trigger){ this.trigger[i].Render(); }
+                }
+
+                UpdateLights()
+                {
+                    var spotlight_loc = [
+                        gl.getUniformLocation(program, "spotlight_pos_str"),
+                        gl.getUniformLocation(program, "spotlight_dir_ang"),
+                        gl.getUniformLocation(program, "spotlight_falloff")
+                    ];
+                    var spotlight_pos_str = [];
+                    var spotlight_dir_ang = [];
+                    var spotlight_falloff = [];
+
+                    var pointlight_loc = [
+                        gl.getUniformLocation(program, "pointlight_pos_str"),
+                        gl.getUniformLocation(program, "pointlight_falloff")
+                    ];
+                    var pointlight_pos_str = [];
+                    var pointlight_falloff = [];
+
+                    for (let i = 0; i < this.lights.length; i++)
+                    {
+                        var curlight = this.lights[i];
+                        curlight.Update();
+
+                        if(curlight.type == 2) //Pointlights 
+                        {
+                            pointlight_pos_str.push(...curlight.pos, curlight.strength);
+                            pointlight_falloff.push(curlight.radius);
+                        }
+                        else if(curlight.type == 3) // Spotlights
+                        {
+                            spotlight_pos_str.push(...curlight.pos, curlight.strength);
+                            spotlight_dir_ang.push(...curlight.dir, curlight.ang);
+                            spotlight_falloff.push(curlight.dist)
+                        }
+                    }
+                    
+                    /*
+                    gl.uniform4fv(spotlight_loc[0], new Float32Array(spotlight_pos_str));
+                    gl.uniform4fv(spotlight_loc[1], new Float32Array(spotlight_dir_ang));
+                    gl.uniform1fv(spotlight_loc[2], new Float32Array(spotlight_falloff));
+                    */
+
+                    gl.uniform4fv(pointlight_loc[0], new Float32Array(pointlight_pos_str));
+                    gl.uniform1fv(pointlight_loc[1], new Float32Array(pointlight_falloff));
+                }
+
+                CreateObject(type, prefab, {loc = [0, 0, 0], rot = [0, 0, 0], scl = [1, 1, 1]} = {})
+                {
+                    var temp = new prefab(loc.slice(), rot.slice(), scl.slice());
+
+                    switch(type)
+                    {
+                        //visual
+                        case 0:
+                            var id = "Visual " + prefab.name + ": " + this.visual_len;
+                            this.visual_len++;
+                            this.visual[id] = temp;
+                            break;
+                        
+                        //solid
+                        case 1:
+                            var id = "Solid  " + prefab.name + ": " + this.solid_len;
+                            this.solid_len++;
+                            this.solid[id] = temp;
+                            break;
+                        
+                        //trigger
+                        case 2:
+                            var id = "Trigger " + prefab.name + ": " + this.trigger_len;
+                            this.trigger_len++;
+                            this.trigger[id] = temp;
+                            break;
+                    }
+                    temp.id = id;
+                    temp.prefab = prefab;
+
+                    return temp;
+                }
+
+                DestroyObject(id)
+                {
+                    if(id in this.trigger) { delete this.trigger[id]; this.trigger_len--;}
+                    if(id in this.solid) { delete this.solid[id]; this.solid_len--;}
+                    if(id in this.visual) { delete this.visual[id]; this.visual_len--;}
+                }
+
+                Clean()
+                {
+                    this.garbage.forEach(element => {
+                        this.DestroyObject(element);
+                    });
+                    this.garbage = [];
+                }
+
+                GameLoop()
+                {
+                    this.UpdateCycle();
+                    //this.UpdateLights();
+                    this.RenderCycle();
+                    this.Clean();
+                    requestAnimationFrame(() => this.GameLoop());
+                }
+
+                GetPic(name, prefab)
+                {
+                    prefab.picture = Picture.GetPicture(name);
+                    prefab.picture_diemensions = Picture.GetDiemensions(name);
+                }
+
+                GetSinglePic(name)
+                {
+                    var pic_array = Picture.GetSinglePic(name);
+                    var diemension_array = Picture.GetSingleDiemensions(name);
+
+                    return [pic_array, diemension_array];
+                }
+            }
+        </script>
+
+    </HEAD>
+    
+    <BODY>
+        <CANVAS id="canvas" width="960", height="640", style = "border: 1px solid #000000;">
+            Your browser does not support HTML5
+        </CANVAS>
+        <div id="Display"></div>
+
+    <script>
+
+        [gl, program] = new GL(); 
+        m = new Main();
+
+    </script>
+
+
+    </BODY>
+</HTML>

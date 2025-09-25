@@ -1,0 +1,220 @@
+<HTML lang="en">
+	<HEAD>
+		<META CHARSET="UTF-8">
+		<TITLE>Assignment 4</TITLE>
+        <script src="Paint.js"></script>
+        <script src="Shapes.js"></script>
+
+        <script id="vertexShader", type="notjs">
+            
+            precision mediump float;
+            attribute vec2 vertPosition;
+            attribute vec3 vertColor;
+            varying vec3 fragColor;
+
+            void main()
+            {
+                fragColor = vertColor;
+                gl_Position = vec4(vertPosition, 0.0, 1.0);
+            }
+            
+        </script>
+
+        <script id="fragmentShader", type="notjs">
+            
+            precision mediump float;
+            varying vec3 fragColor;
+            void main()
+            {
+                gl_FragColor = vec4(fragColor, 1.0);
+            }
+
+        </script>
+
+        <script>
+            class Main
+            {
+                constructor()
+                {
+                    this.gl = new GL();
+                    this.Shapes = [];
+                    this.color = [0, 0, 0];
+                    this.fill = true;
+                    this.shape = "Rect";
+                    this.cur_shape = null;
+
+                    document.getElementById("color").addEventListener("change", (event) =>
+                        {
+                            var output = this.hexToRGB(event.target.value);
+                            this.color[0] = output[0];
+                            this.color[1] = output[1];
+                            this.color[2] = output[2];
+
+                            console.log(this.color);
+                        }    
+                    );
+
+                    document.getElementById("rend").addEventListener("change", (event) =>
+                        {
+                            this.shape = event.target.value;
+                        }    
+                    );
+
+                    document.getElementById("fill").addEventListener("change", (event) =>
+                        {
+                            this.fill = (event.target.value == "Solid");
+                        }    
+                    );
+
+                    document.getElementById("canvas").addEventListener("click", (event) =>
+                        {
+                            var rect = canvas.getBoundingClientRect();
+                            var realX = event.clientX - rect.left;
+                            var realY = event.clientY - rect.top;
+
+                            var x = -1 + 2*realX/canvas.width;
+                            var y = -1 + 2*(canvas.height - realY)/canvas.height;
+
+
+                            this.last_click = [x, y];
+                            console.log("The click occurred on " + this.last_click);
+
+                            if(this.cur_shape == null) 
+                            {
+                                switch(this.shape)
+                                {
+                                    case "Rect":
+                                        this.cur_shape = new Rect(this.fill, this.gl.program);
+                                        break;
+
+                                    case "Line":
+                                        this.cur_shape = new Line(this.fill, this.gl.program);
+                                        break;
+                            
+                                    case "Tri":
+                                        this.cur_shape = new Triangle(this.fill, this.gl.program);
+                                        break;
+                                    
+                                    case "Circ":
+                                        this.cur_shape = new Circle(this.fill, this.gl.program);
+                                        break;
+
+                                    case "Poly":
+                                        break;
+                                }
+                                this.cur_shape.addPoint(this.last_click, this.color);
+                            }
+                            else
+                            {
+                                this.cur_shape.addPoint(this.last_click, this.color);
+                                if(this.cur_shape.isFinished) 
+                                { 
+                                    this.ShapeFinished();
+                                }
+                            }
+                        }
+                    );
+
+                    document.getElementById("canvas").addEventListener("mousemove", (event) =>
+                        {
+                            var rect = canvas.getBoundingClientRect();
+                            var realX = event.clientX - rect.left;
+                            var realY = event.clientY - rect.top;
+
+                            var x = -1 + 2*event.clientX/canvas.width;
+                            var y = -1 + 2*(canvas.height - event.clientY)/canvas.height;
+                            this.cur_pos = [x, y];
+                        }
+                    );
+
+                   window.addEventListener("keydown", (event) =>
+                        {
+                            if(String.fromCharCode(event.keyCode) == "F")
+                            {
+                                switch(this.shape)
+                                {
+                                    case "Line":
+                                        this.ShapeFinished();
+                                        break;
+                                    
+                                    case "Poly":
+                                        break;
+                                }
+                            }
+                        }
+                    );
+                    
+                    this.Render();
+                }
+
+                hexToRGB(hex) 
+                {
+                    hex = hex.replace(/^#/, '');
+                    let r = parseInt(hex.substring(0, 2), 16)/255;
+                    let g = parseInt(hex.substring(2, 4), 16)/255;
+                    let b = parseInt(hex.substring(4, 6), 16)/255;
+                    return [r, g, b];
+                }
+
+                ShapeFinished()
+                {
+                    this.cur_shape.isFinished = true;
+                    this.Shapes.push(this.cur_shape); 
+                    this.cur_shape = null; 
+                }
+
+                Render()
+                {           
+                    this.Shapes.forEach(element => 
+                    {
+                        element.Render(); 
+                    });        
+                    if(this.cur_shape != null) { this.cur_shape.Render(this.cur_pos, this.color); }
+            
+                    requestAnimationFrame(() => this.Render());
+                }
+            }
+        </script>
+
+    </HEAD>
+    
+    <BODY>
+        <CANVAS id="canvas" width="960", height="640", style = "border: 1px solid #000000;">
+            Your browser does not support HTML5
+        </CANVAS>
+	
+	<div>
+        <div>
+            <label for="Render Options">Choose a Render Option:</label>
+            <SELECT name="Render Options", id="rend">
+                <option value="Rect">Box</option>
+                <option value="Line">Line</option>
+                <option value="Tri">Triangle</option>
+                <option value="Circ">Circle</option>
+                <option value="Poly">Polygon</option>
+            </SELECT>
+        </div>
+       
+        <div>
+            <label for="Color Picker", for="Fill Options">Choose a Color and Fill Option:</label>
+            
+            <FORM name="Color Picker">
+                <input type="color" id="color" name="Current Color" value="#000000">
+            </FORM>
+            <SELECT name="Fill Options", id="fill">
+                <option value="Solid">Fill</option>
+                <option value="Outline">No Fill</option>
+            </SELECT>
+        </div>
+    </div>
+   
+
+
+    <script>
+        var m = new Main();
+
+    </script>
+
+
+    </BODY>
+</HTML>

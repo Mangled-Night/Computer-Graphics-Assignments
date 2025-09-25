@@ -1,0 +1,265 @@
+<HTML lang="en">
+	<HEAD>
+		<META CHARSET="UTF-8">
+		<TITLE>Assignment 8</TITLE>
+        <script src="GL-Starter.js"></script>
+        <script src="GameObject.js"></script>
+        <script src="Objects.js"></script>
+
+            
+        <script id="vertexShader", type="notjs">
+            
+            precision mediump float;
+            attribute vec3 vertPosition;
+            attribute vec3 vertColor;
+            varying vec3 fragColor;
+            uniform vec3 loc;
+            uniform vec3 rot;
+            uniform vec3 scl;
+
+            vec4 Translate(vec4 pos)
+            {
+                mat4 matT = mat4(
+                    1.0, 0.0, 0.0, 0.0,
+                    0.0, 1.0, 0.0, 0.0,
+                    0.0, 0.0, 1.0, 0.0,
+                    loc.x, loc.y, loc.z, 1.0
+                );
+
+                return matT * pos;
+            }
+
+            vec4 Rotate(vec4 pos)
+            {
+                mat4 matX = mat4(
+                    1, 0, 0, 0,
+                    0, cos(rot.x), sin(rot.x), 0,
+                    0, -sin(rot.x), cos(rot.x), 0,
+                    0, 0, 0, 1
+                );
+
+                mat4 matY = mat4(
+                    cos(rot.y), 0, -sin(rot.y), 0,
+                    0, 1, 0, 0,
+                    sin(rot.y), 0, cos(rot.y), 0,
+                    0, 0, 0, 1
+                );
+
+                mat4 matZ = mat4(
+                    cos(rot.z), sin(rot.z), 0, 0,
+                    -sin(rot.z), cos(rot.z), 0,  0,
+                    0, 0, 1, 0,
+                    0, 0, 0, 1
+                );
+
+                mat4 matR = matZ * matY * matX;
+                return matR * pos;
+            }
+
+            vec4 Scale(vec4 pos)
+            {
+                mat4 matS = mat4(
+                    scl.x, 0, 0, 0,
+                    0, scl.y, 0, 0,
+                    0, 0, scl.z, 0,
+                    0, 0, 0, 1    
+                );
+
+                return matS * pos;
+            }
+
+            void main()
+            {
+                gl_PointSize = 5.0;  // Size of the point
+                fragColor = vertColor;
+                gl_Position = Translate(Rotate(Scale(vec4(vertPosition, 1.0))));
+            }
+            
+        </script>
+
+        <script id="fragmentShader", type="notjs">
+            
+            precision mediump float;
+            varying vec3 fragColor;
+            void main()
+            {
+                gl_FragColor = vec4(fragColor, 1.0);
+            }
+
+        </script>
+
+        <script>
+            class Main
+            {
+                constructor()
+                {
+                    gl.enable(gl.DEPTH_TEST);
+                    this.visual = [];
+                    this.trigger = [];
+                    this.solid = [];
+                    this.inputs = [];
+                    this.garbage = [];
+                    this.solid_len = 0;
+                    this.trigger_len = 0;
+                    this.visual_len = 0;
+                    this.gameover = false;
+
+                    document.getElementById("canvas").addEventListener("click", (event) =>
+                        {
+                            var rect = canvas.getBoundingClientRect();
+                            var realX = event.clientX - rect.left;
+                            var realY = event.clientY - rect.top;
+
+                            var x = -1 + 2*realX/canvas.width;
+                            var y = -1 + 2*(canvas.height - realY)/canvas.height;
+                            console.log("The click occurred on " + x + " " + y);
+                        }
+                    );
+
+                    window.addEventListener("keydown", (event) => 
+                        {
+                            var char = String.fromCharCode(event.keyCode);
+                            this.inputs[char] = true;
+                        }
+                    );
+
+                    window.addEventListener("keyup", (event) => 
+                        {
+                            var char = String.fromCharCode(event.keyCode);
+                            this.inputs[char] = false;
+                        }
+                    );
+
+                    this.player = this.CreateObject(0, Star, {loc: [-0.7, 0, 0], scl:[0.25, 0.5, 0.25]});
+                    this.CreateObject(1, Wall, {loc: [0, -0.95, 0], scl: [10, 0.5, 1]});
+                    this.CreateObject(1, Wall, {loc: [0, 0.95, 0], scl: [10, 0.5, 1]});
+                    this.CreateObject(1, Wall, {loc: [0.985, 0, 0], scl: [0.25, 10, 1]});
+                    this.CreateObject(1, Wall, {loc: [-0.985, 0, 0], scl: [0.25, 10, 1]});
+
+                    this.CreateObject(2, Coin, {loc: [0.2, -0.8, 0], scl: [0.75, 0.75, 0.75]});
+                    this.CreateObject(2, Coin, {loc: [-0, 0.6, 0], scl: [0.75, 0.75, 0.75]});
+                    this.CreateObject(2, Coin, {loc: [0.7, 0, 0], scl: [0.75, 0.75, 0.75]});
+                    this.CreateObject(2, Coin, {loc: [0.6, 0.8, 0], scl: [0.75, 0.75, 0.75]});
+
+                    this.CreateObject(2, Enemy, {scl: [0.75, 0.5, 1], loc:[0.6, 0, 0]});
+                    this.CreateObject(2, Enemy, {scl: [0.75, 0.5, 1], loc:[0.8, 0.6, 0]});
+                    
+                    //this.CreateObject(2, Bullet, {scl: [0.25, 0.25, 0.25]});
+                    //this.CreateObject(2, Bullet, {scl: [0.25, 0.25, 0.25], loc: [0, 0.3, 0]});
+
+                    requestAnimationFrame(() => this.GameLoop());
+
+                }
+
+                CheckKey(key)
+                {
+                    return (key in this.inputs) ? this.inputs[key] : false;
+                }
+                
+                UpdateCycle()
+                {
+                    for(var i in this.visual){ this.visual[i].Update(); }
+                    for(var i in this.solid){ this.solid[i].Update(); }
+                    for(var i in this.trigger){ this.trigger[i].Update(); }
+
+                }
+                RenderCycle()
+                {
+                    for(var i in this.visual){ this.visual[i].Render(); }
+                    for(var i in this.solid){ this.solid[i].Render(); }
+                    for(var i in this.trigger){ this.trigger[i].Render(); }
+                }
+
+                CreateObject(type, prefab, {loc = [0, 0, 0], rot = [0, 0, 0], scl = [1, 1, 1]} = {})
+                {
+                    var temp = new prefab(loc.slice(), rot.slice(), scl.slice());
+
+                    switch(type)
+                    {
+                        //visual
+                        case 0:
+                            var id = "Visual " + prefab.name + ": " + this.visual_len;
+                            this.visual_len++;
+                            this.visual[id] = temp;
+                            break;
+                        
+                        //solid
+                        case 1:
+                            var id = "Solid  " + prefab.name + ": " + this.solid_len;
+                            this.solid_len++;
+                            this.solid[id] = temp;
+                            break;
+                        
+                        //trigger
+                        case 2:
+                            var id = "Trigger " + prefab.name + ": " + this.trigger_len;
+                            this.trigger_len++;
+                            this.trigger[id] = temp;
+                            temp.isTrigger = true;
+                            break;
+                    }
+                    temp.id = id;
+                    temp.prefab = prefab;
+
+                    return temp;
+                }
+
+                DestroyObject(id)
+                {
+                    if(id in this.trigger) { delete this.trigger[id]; this.trigger_len--;}
+                    if(id in this.solid) { delete this.solid[id]; this.solid_len--;}
+                    if(id in this.visual) { delete this.visual[id]; this.visual_len--;}
+                }
+
+                Clean()
+                {
+                    this.garbage.forEach(element => {
+                        this.DestroyObject(element);
+                        if(this.player.id == element) { this.gameover = true; return; }
+                    });
+                    this.garbage = [];
+                }
+
+                GameLoop()
+                {
+                    this.UpdateCycle();
+                    this.RenderCycle();
+                    this.Clean();
+
+                    if(this.gameover) { this.GameOver(); return; }
+                    document.getElementById("Display").innerText = this.player.score;
+                    requestAnimationFrame(() => this.GameLoop());
+                }
+
+                GameOver()
+                {
+                    this.trigger = [];
+                    this.solid = [];
+                    this.visual = [];
+
+                    gl.clearColor(0, 0, 0, 1);
+                    gl.clear(gl.COLOR_BUFFER_BIT);
+                    document.getElementById("Display").innerText = "Game Over";
+                }
+
+            }
+        </script>
+
+    </HEAD>
+    
+    <BODY>
+        <CANVAS id="canvas" width="960", height="640", style = "border: 1px solid #000000;">
+            Your browser does not support HTML5
+        </CANVAS>
+        <div id="Display"></div>
+
+    <script>
+
+        [gl, program] = new GL(); 
+        m = new Main();
+
+    </script>
+
+
+    </BODY>
+</HTML>

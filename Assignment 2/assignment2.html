@@ -1,0 +1,179 @@
+<HTML lang="en">
+	<HEAD>
+		<META CHARSET="UTF-8">
+		<TITLE>Assignment 2</TITLE>
+        <script>
+            class Main
+            {
+                constructor(x)
+                {
+                    this.money = 100;
+                    this.slots = [];
+                    
+                    //Set the output section
+                    var out = document.createElement("OUTPUT_SECTION");
+                    document.body.append(out);
+                    
+                    //Set Money Display section
+                    this.moneyOut = document.createElement("MONEY_DISPLAY_SECTION");
+                    out.append(this.moneyOut);
+                    
+                    //Set Win Display Section
+                    this.winOut = document.createElement("WIN_DISPLAY_SECTION");
+                    out.append(this.winOut);
+                    
+                    //Set Defualt Elements for display section
+                    var str = "<br>Money: " + this.money + "</br>";  
+                    this.moneyOut.innerHTML = str;
+
+                    str = "<br>Ready To Be A Winner?</br>";
+                    this.winOut.innerHTML = str;
+                    
+                    //Instanitate Slot Machines
+                    for (let i = 0; i < x; i++) 
+                    {
+                        this.slots[i] = new SlotMachine(i); 
+                    }
+                }
+
+                PlayAll()
+                {
+                    //Ensure Money Doesn't Go Below 0
+                    this.money--;
+                    var sum = 0;
+                    
+                    if(this.money == -1)
+                    {
+                        this.money = 0;
+                        for(let x = 0; x < this.slots.length; x++)
+                        {
+                            this.slots[x].BackToDefault();
+                        }
+
+                        this.winOut.innerHTML = "<br>Sorry You're Out Of Cash. That's a Bust!</br>"
+                        return;
+                    }
+
+                    //Play Slots
+                    for(let x = 0; x < this.slots.length; x++)
+                    {
+                        this.slots[x].Play();
+                        sum +=  this.slots[x].lastAmountWon;
+                    }
+
+                    //Check For any earnings
+                    if(sum > 0)
+                    {
+                        this.winOut.innerHTML = "<br>WINNER!</br><br>Earnings: " + sum + "</br>";
+                    }
+                    else
+                    {
+                        this.winOut.innerHTML = "<br>GAME OVER</br>";
+                    }
+                    this.money += sum;
+
+                    //Display Results
+                    this.moneyOut.innerHTML = "<br>Money: " + this.money + "</br>"
+                }
+            }
+
+            class SlotMachine
+            {
+                constructor(num)
+                {
+                    this.lastAmountWon = 0;
+                    this.nums = [3];
+                    this.imgs = [3];
+                    this.section = document.createElement("IMG_SECTION_" + num);
+                    document.body.append(this.section);
+
+                    for(let x = 0; x < 3; x++)
+                    {
+                        this.imgs[x] = new Image(64, 64);
+                        this.imgs[x].src = "numspin.gif";
+                        this.section.append(this.imgs[x]);
+                    }
+                    
+                    const br = document.createElement("br");
+                    this.section.appendChild(br);
+                }
+
+
+                Play()
+                {
+                    for(let i = 0; i < 3; i++)
+                    {
+                        this.nums[i] = Math.floor(Math.random() * 7);
+                        
+                        var str = this.nums[i] + ".jpg";
+                        this.imgs[i].src = str;
+                        this.imgs[i].alt = this.nums[i];
+
+
+                    }
+                    
+                    //Setting Booleans
+                    var threes = (this.nums[0] == this.nums[1] && this.nums[1] == this.nums[2]);
+                    var twos = (this.nums[0] == this.nums[1]);
+                    
+                    var perfect = (this.nums[0] == 0);
+                    var normal = (this.nums[0] != 0);
+
+                    //Checking Win Conditions
+                    switch(true)
+                    {
+                        //Perfect 3s
+                        case (threes && perfect):
+                            this.lastAmountWon = 14;
+                            break;
+                        
+                        //3s
+                        case (threes && normal):
+                            this.lastAmountWon = 7;
+                            break;
+
+                        //Perfect 2s
+                        case (twos && perfect): 
+                            this.lastAmountWon = 3;
+                            break;
+                                
+                        //2s
+                        case (twos && normal):
+                            this.lastAmountWon = 2; 
+                            break;
+
+                        //Perfect 1s
+                        case perfect:
+                            this.lastAmountWon = 1; 
+                            break;
+
+                        //1s
+                        case normal:
+                            this.lastAmountWon = 0;
+                            break;
+                    }
+
+                }
+
+                BackToDefault()
+                {
+                    var test = new Image(10, 10);
+                    test.src = "numspin.gif";
+                    for(let i = 0; i < 3; i++)
+                    {
+                        if(this.imgs[i].src != test.src) { this.imgs[i].src = test.src; }
+                    }
+                }
+            }
+        </script>
+    </HEAD>
+    <HEADER>
+        <Header><H1>More Gambling!!!</H1></Header>
+        <img width="440" height="240" src="Shot_Loaded_Right_Preview.webp" alt="Gamble Sign">
+        <br> <button onclick="m.PlayAll()">Play(But Really Just Gamble)</button> </br>
+        <script>
+            var m = new Main(3);
+        </script>
+    </HEADER>
+</HTML>
+

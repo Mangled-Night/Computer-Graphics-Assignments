@@ -1,0 +1,287 @@
+<HTML lang="en">
+	<HEAD>
+		<META CHARSET="UTF-8">
+		<TITLE>Assignment 3</TITLE>
+        <script src="background.js"></script>
+        <script src="characters.js"></script>
+        
+        <script>
+            class Main
+            {
+                constructor(scale)
+                {
+                    this.layers = [[], []]; // Background and Foreground layer
+                    this.interactables = [];
+                    this.consumables = [];
+                    this.num_enemies = 3;
+                    this.a = 0;
+                    this.a_timer = 0;
+
+                    this.win = false;
+                    this.lose = false;
+
+                    var w = canvas.width;
+                    var h = canvas.height;
+
+
+                    var b =  new Background(w, h, scale);
+                    this.layers[0].push(b);
+
+                    this.layout = [[]];
+                    for(let x= 0; x < w/scale; x++)
+                    {
+                        this.layout[x] = [];
+
+                        for(let y = 0; y < h/scale; y++)
+                        {
+                            this.layout[x][y] = null;
+                        }
+                    }
+
+                    this.SetLayout(w/scale, h/scale, scale, this.num_enemies);
+
+                    var scaled_w = w/scale;
+                    var scaled_h = h/scale;
+
+                    this.hero = new Player(0, 0, scale,  "Hero.png", w/64, h/64, 50, 50, 7, 30, this);
+
+                    this.layers[1].push(this.hero);
+                    this.interactables.push(this.hero);
+
+                    this.gameInverval = setInterval(() => this.GameLoop(), 16.67); // Effectively 60 fps
+                }
+
+                SetLayout(x_lim, y_lim, scale, enemies)
+                {
+                    var num_enemies = enemies;
+                    var enemy_spawn = 0.1;
+                    
+                    var health_spawn = 0.1;
+                    var num_health = 2;
+
+                    for(let x = 0; x < x_lim; x++)
+                    {
+                        for(let y = 0; y < y_lim; y++)
+                        {
+                            if(x < Math.floor(x_lim * 0.2) && y < Math.floor(y_lim* 0.2)) { continue; }
+                            if(this.layout[x][y] != null) { continue; }
+                            if(x == 0 || y == 0 || x == x_lim -1 || y == y_lim -1) 
+                            {
+                                var Rock = new Rock1(x, y, scale);
+                                this.layout[x][y] = Rock;
+                                this.layers[0].push(Rock);
+                                continue; 
+                            }
+
+                            else if(x == 1 || y == 1 || x == x_lim -2 || y == y_lim -2)
+                            {
+                                if(Math.random() <= 0.55)
+                                {
+                                    var Rock = new Rock2(x, y, scale);
+                                    this.layout[x][y] = Rock;
+                                    this.layers[0].push(Rock);
+                                    continue; 
+                                }
+                                else if(Math.random() <= health_spawn + ((x/10) * (y/10)) && !(x == y || (x == x_lim-2 && y == y_lim-2) || (x == 1 && y == y_lim-2) || (x == x_lim-2 && y == 1)) && num_health != 0)
+                                {
+                                    var Health = new HealthPotion(x, y, scale, "Health Potion.png");
+                                    this.layout[x][y] = Health;
+                                    this.layers[1].push(Health);
+                                    this.consumables.push(Health);
+                                    num_health--;
+                                    continue;
+                                }
+                                else
+                                {
+                                    health_spawn += 0.1/2;
+                                }
+                                
+                            }
+                            else if(((x <= Math.floor(x_lim * 0.25) || x >= Math.floor(x_lim * 0.75)) && (y <= Math.floor(y_lim * 0.25) || y >= Math.floor(y_lim * 0.75)))
+                                        && Math.random() <= 0.2)
+                            {
+                                var Tree = new Tree2(x, y, scale);
+                                this.layout[x][y] = Tree;
+                                this.layers[0].push(Tree);
+                                continue; 
+                            }
+
+                            else
+                            {
+                                if(Math.random() <= 0.075)
+                                {
+                                    var Tree = new Tree1(x, y, scale);
+                                    this.layout[x][y] = Tree;
+                                    this.layers[0].push(Tree);
+                                    continue;
+                                }
+
+                                if(Math.random() <= enemy_spawn && num_enemies != 0 && ((x >= Math.floor(x_lim * 0.4) || x <= Math.floor(x_lim * 0.6)) && (y >= Math.floor(y_lim * 0.4) || y <= Math.floor(y_lim * 0.6))))
+                                {
+                                    var img = "Enemy_" + num_enemies + ".jpeg";
+                                    var enemy = new Enemy(x, y, scale, img, x_lim, y_lim, 50, 50, 10 + Math.round(num_enemies * (num_enemies * (Math.random() + 0.3))), 8 + Math.round(num_enemies  * (num_enemies * (Math.random() + 0.9))), this);
+                                    this.layout[x][y] = enemy;
+                                    this.layers[1].push(enemy);
+                                    this.interactables.push(enemy);
+
+                                    num_enemies--;
+                                }
+                                else
+                                {
+                                    enemy_spawn += 0.001;
+                                }
+                            }
+
+                        }
+                    }
+                }
+
+                GameLoop()
+                {
+                    this.UpdateAll();
+                    this.CleanGarbage();
+                    this.RenderAll();
+
+                    if(this.win) { this.GameWin(5, 0.15); }
+                    if(this.lose) { this.GameLose(5, 0.15); }
+                }
+
+                CleanGarbage()
+                {
+                    if(this.hero.tag == null) 
+                    { this.lose = true; }
+
+                    var ForTrash = [];
+                    for(let x of this.interactables)
+                    {
+                        if(x.tag == null)
+                        {
+                            ForTrash.push(x);
+                        }   
+                    }
+
+                    for(let x of this.consumables)
+                    {
+                        if(x.tag == null)
+                        {
+                            ForTrash.push(x);
+                        }   
+                    }
+
+                    for(let x of ForTrash)
+                    {
+                        this.interactables = this.interactables.filter(o => o != x);
+                        this.layers[0] = this.layers[0].filter(o => o != x);
+                        this.layers[1] = this.layers[1].filter(o => o != x);
+                    }
+                }
+
+                UpdateAll()
+                {
+                    for(let x of this.interactables)
+                    {
+                        x.Update();
+                    }
+
+                    if(this.hero.kills == this.num_enemies)
+                    {
+                        this.win = true;
+                    }
+                }
+
+                RenderAll()
+                {
+                    for(let x = 0; x < this.layers.length; x++)
+                    {
+                        for(let y = 0; y < this.layers[x].length; y++)
+                        {
+                            this.layers[x][y].Render();
+                        }
+                    }
+                }
+
+                GameLose(duration, a_value)
+                {
+                    if(this.a >= a_value)
+                    {
+                        clearInterval(this.gameInverval);
+                        ctx.font = "30px Arial"; 
+                        ctx.fillStyle = "white"; 
+                        ctx.textAlign = "center";
+
+                        ctx.fillText("Game Over", canvas.width * 0.5, canvas.height * 0.25);
+                        ctx.fillText("The Hero Has Been Slain", canvas.width * 0.5, canvas.height * 0.5);
+                        return;
+                    }
+
+                    this.layers = [[]];
+                    this.interactables = [];
+                    this.consumables = [];
+                    
+                    // Black Screen
+                    ctx.fillStyle = "rgba(0, 0, 0, " + this.a + ")"
+                    ctx.lineWidth = 2;
+                    ctx.lineCap = "Square";
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    
+                    var incrementPerMs = a_value / (duration * 1000);
+                    if (this.a_timer < duration *  1000) 
+                    {
+                        this.a_timer += 16.67;
+
+                        this.a = this.a_timer * incrementPerMs;
+                    }
+                }
+
+                GameWin(duration, a_value)
+                {
+                    if(this.a >= a_value)
+                    {
+                        clearInterval(this.gameInverval);
+                        ctx.font = "30px Arial"; 
+                        ctx.fillStyle = "black"; 
+                        ctx.textAlign = "center";
+
+                        ctx.fillText("Victory!!", canvas.width * 0.5, canvas.height * 0.25);
+                        ctx.fillText("The Hero Is Victorious!!", canvas.width * 0.5, canvas.height * 0.5);
+                        return;
+                    }
+
+                    this.layers = [[]];
+                    this.interactables = [];
+                    this.consumables = [];
+
+                    // Black Screen
+                    ctx.fillStyle = "rgba(255, 255, 255, " + this.a + ")"
+                    ctx.lineWidth = 2;
+                    ctx.lineCap = "Square";
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    
+                    var incrementPerMs = a_value / (duration * 1000);
+                    if (this.a_timer < duration *  1000) 
+                    {
+                        this.a_timer += 16.67;
+
+                        this.a = this.a_timer * incrementPerMs
+                    }
+            }   
+        }
+           
+        </script>
+    </HEAD>
+
+	<BODY style="padding: 15px;">
+        <HEADER> </HEADER>
+        <CANVAS id="Canvas" width="960", height="640", style = "border: 1px solid #000000;">
+        </CANVAS>
+        <script>
+            var canvas = document.getElementById("Canvas");
+            var ctx = canvas.getContext("2d");
+
+            var m = new Main(64);
+
+
+        </script>
+
+    </BODY>
+</HTML>

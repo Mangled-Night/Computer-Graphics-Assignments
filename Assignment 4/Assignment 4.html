@@ -1,0 +1,76 @@
+<HTML lang="en">
+	<HEAD>
+		<META CHARSET="UTF-8">
+		<TITLE>Assignment 4</TITLE>
+        <script src="GL.js"></script>
+
+        <script id="vertexShader", type="notjs">
+            
+            precision mediump float;
+            attribute vec2 vertPosition;
+            attribute vec3 vertColor;
+            varying vec3 fragColor;
+
+            void main()
+            {
+                fragColor = vertColor;
+                gl_Position = vec4(vertPosition, 0.0, 1.0);
+            }
+            
+        </script>
+
+        <script id="fragmentShader", type="notjs">
+            
+            precision mediump float;
+            varying vec3 fragColor;
+            void main()
+            {
+                gl_FragColor = vec4(fragColor, 1.0);
+            }
+
+        </script>
+
+        <script>
+            class Main
+            {
+                constructor()
+                {
+                    this.webgl = new GL();
+
+                    //Render the changes
+                    document.getElementById("options").addEventListener("change", (event) =>
+                        {
+                            var output = event.target.value;
+                            this.webgl.Render(output);
+                        }    
+                    );
+                    
+                    //Render the Inital Option
+                    this.webgl.Render(document.getElementById("options").value);
+
+
+                }
+            }
+        </script>
+
+    </HEAD>
+    
+    <BODY>
+        <CANVAS id="Canvas" width="960", height="640", style = "border: 1px solid #000000;">
+            Your browser does not support HTML5
+        </CANVAS>
+	
+	<br></br>
+	<label for="Render Options">Choose a Render Option:</label>
+	<SELECT name="Render Options", id="options">
+		<option value="Triangle">GL.TRIANGLES</option>
+		<option value="Strip">GL.TRIANGLE_STRIP</option>
+		<option value="Fan">GL.TRIANGLE_FAN</option>
+	</SELECT>
+    <script>
+        var m = new Main();
+
+    </script>
+
+
+    </BODY>

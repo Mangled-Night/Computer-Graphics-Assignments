@@ -1,0 +1,86 @@
+<HTML lang="en">
+	<HEAD>
+		<META CHARSET="UTF-8">
+		<TITLE>Assignment 1</TITLE>
+        <script>
+            class main
+            {
+                constructor()
+                {
+                    this.win = 0;
+                    this.lose = 0;
+
+                    this.out = document.getElementById("Output");
+                    
+                    //Set Image
+                    this.displayImg = new Image();
+                    this.displayImg.src = "start.png";
+                    this.displayImg.alt = "No Picture Found";
+                    this.displayImg.width = "256";
+                    this.displayImg.height = "256";
+                    document.body.appendChild(this.displayImg);
+
+                    //Set refrences to the Images
+                    this.happy = "happy.png";
+                    this.middle = "middle.png";
+                    this.sad = "sad.png";
+                }
+
+                playGame() 
+                {
+                    //Rolls Rumbers
+                    var num1 = (Math.floor(Math.random() * 100)) + 1;
+                    var num2 = (Math.floor(Math.random() * 100)) + 1;
+                    
+                    //Evaluate Win/Loss
+                    if(num2 > num1)
+                    {
+                        this.win++;
+                        //You Win!!
+                    }
+                    else
+                    {
+                        this.lose++;
+                        //You Lose
+                    }
+                    
+                    //Display
+                    this.out.innerHTML = "<br>Wins:" + this.win +"<br>";
+                    this.out.innerHTML += "<br>Losses:" + this.lose +"<br>"
+                    this.out.innerHTML += "<br>Num1: " + num1 + "   Num2: " + num2 + "<br>";
+
+                    
+                    //Update Face
+                    if(this.win > this.lose)
+                    {
+                        this.displayImg.src = this.happy;
+                        //Display Happy Face
+                    }
+                    else if (this.win < this.lose)
+                    {
+                        this.displayImg.src = this.sad;
+                        //Display Sad Face
+                    }
+                    else
+                    {
+                        this.displayImg.src = this.middle;
+                        //Display Gambling Face? Slots Face?
+                    }
+                    
+                }
+
+            }
+        </script>
+    </HEAD>
+
+    <Body>
+        <Header><H1>Lets Go Gambling!!</H1></Header>
+        <button onclick="Main.playGame()">Gamble</button>
+        <SECTION id="Output"></SECTION>
+        <Script>
+            Main = new main()
+        </Script>
+
+
+    </Body>
+</HTML>
